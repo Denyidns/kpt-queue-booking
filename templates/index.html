@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Antrean Booking Ruang / Pengambilan Kuota Kelas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Dark Navy Header -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand-title">Web Antrean Booking Ruang / Pengambilan Kuota Kelas</div>
+      <div class="topbar-meta">
+        <span class="status-dot-pill" title="Status server Flask & modul queue_demo.py">
+          <span class="live-dot" id="liveDot"></span>
+          <span id="liveLabel">ONLINE</span>
+        </span>
+        <button type="button" class="profile-chip" id="btnEditStudent" title="Klik untuk mengganti identitas mahasiswa aktif">
+          <span id="navStudentName">Muhammad Rizky</span>
+          <small id="navStudentNim">12210456</small>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page">
+    <!-- Section Title Row -->
+    <section class="section-bar">
+      <div>
+        <h1 class="section-heading">Visual Seat Map per Ruang / Kelas</h1>
+        <p class="section-sub">Pilih kursi hijau yang tersedia atau klik tombol booking di bawah ruang — semua request diproses FIFO dengan <code>queue.Queue</code> &amp; <code>threading.Lock</code>.</p>
+      </div>
+      <div class="section-actions">
+        <button type="button" class="btn-ghost-sm" id="btnOpenAddRoom">+ Tambah Ruang</button>
+        <button type="button" class="btn-ghost-sm btn-ghost-danger" id="btnResetAll">Reset</button>
+        <button type="button" class="btn-navy-sm" id="btnQuickBookModal">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" width="15" height="15" aria-hidden="true">
+            <path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 15.5h12" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Booking Kursi
+        </button>
+      </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div class="toast hidden" id="toastBox"></div>
+
+    <!-- 2x2 Visual Seat Map Cards Grid -->
+    <section class="seatmap-grid" id="seatmapGrid"></section>
+
+    <!-- Lower Workspace: Left (Concurrency Panel + Confirmed Table) | Right (FIFO Timeline) -->
+    <section class="lower-grid">
+      <div class="lower-left">
+        <!-- Live Concurrency Testing Panel -->
+        <div class="concurrency-card">
+          <div class="concurrency-head">
+            <div class="concurrency-title">
+              <span class="spark-icon" aria-hidden="true">&#9889;</span>
+              <h2>Live Concurrency Testing Panel</h2>
+            </div>
+            <div class="concurrency-opts">
+              <select id="stressRoomSelect" aria-label="Ruang target uji"></select>
+              <select id="stressCountSelect" aria-label="Jumlah request">
+                <option value="10">10 Req</option>
+                <option value="15" selected>15 Req</option>
+                <option value="20">20 Req</option>
+              </select>
+              <select id="stressModeSelect" aria-label="Mode uji">
+                <option value="safe" selected>Queue + Lock</option>
+                <option value="unsafe">Tanpa Lock</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="concurrency-cta-row">
+            <button type="button" class="btn-purple" id="btnRunCollision">
+              <span>&#9889;</span> Uji Simulasi Rebutan 15 Request
+            </button>
+            <span class="stress-summary hidden" id="stressSummaryInline"></span>
+          </div>
+
+          <!-- Horizontal Avatar Pipeline -->
+          <div class="h-pipeline" id="horizontalPipeline">
+            <div class="pipe-node-start">
+              <div class="avatar av-slate">
+                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 19.5c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5"/></svg>
+              </div>
+            </div>
+            <span class="pipe-arrow">&rarr;</span>
+            <div class="pipe-node">
+              <div class="avatar av-red" id="hpLockAvatar">
+                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 19.5c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5"/></svg>
+              </div>
+              <strong id="hpLockLabel">Lock Acquired:</strong>
+              <span id="hpLockName">Menunggu...</span>
+            </div>
+            <span class="pipe-arrow">&rarr;</span>
+            <div class="pipe-node">
+              <div class="avatar av-amber">
+                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 19.5c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5"/></svg>
+              </div>
+              <strong>Antrean #1:</strong>
+              <span id="hpQ1Name">-</span>
+            </div>
+            <span class="pipe-arrow">&rarr;</span>
+            <div class="pipe-node">
+              <div class="avatar av-pink">
+                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 19.5c0-3.6 3.4-5.5 7.5-5.5s7.5 1.9 7.5 5.5"/></svg>
+              </div>
+              <strong>Antrean #2:</strong>
+              <span id="hpQ2Name">-</span>
+            </div>
+            <span class="pipe-arrow">&rarr;</span>
+            <div class="pipe-node-end">
+              <div class="check-circle" id="hpResultIcon" aria-hidden="true">&#10003;</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daftar Antrean Terkonfirmasi / Log Transaksi -->
+        <div class="card">
+          <div class="card-head">
+            <h2 id="lowerTableTitle">Daftar Antrean Terkonfirmasi</h2>
+            <div class="tab-switch">
+              <button type="button" class="switch-btn active" id="tabConfirmed">Terkonfirmasi (<span id="confirmedCount">0</span>)</button>
+              <button type="button" class="switch-btn" id="tabLogs">Log Aktivitas</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" id="confirmedWrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 44px;">#</th>
+                  <th>Nama Mahasiswa</th>
+                  <th>Ruang / Kelas</th>
+                  <th>Status</th>
+                  <th style="width: 86px;">Waktu</th>
+                </tr>
+              </thead>
+              <tbody id="confirmedBody">
+                <tr><td colspan="5" class="empty-cell">Belum ada data terkonfirmasi.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="log-wrap hidden" id="logsWrap">
+            <div id="logsList" class="log-list">
+              <div class="empty-cell">Belum ada log aktivitas.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Vertical FIFO Queue & Mutex Log -->
+      <aside class="fifo-card">
+        <h2 class="fifo-title">Daftar Antrean &amp; Log<br />Mutual Exclusion (FIFO)</h2>
+        <div class="mutex-banner" id="mutexBanner">
+          MUTEX LOCK: <strong id="mutexText">ACTIVE</strong> <span aria-hidden="true">&#128274;</span>
+        </div>
+
+        <div class="v-timeline" id="verticalTimeline">
+          <div class="empty-cell">Menunggu request masuk...</div>
+        </div>
+
+        <div class="integrity-box safe" id="integrityBox">
+          <span class="integrity-icon" id="integrityIcon" aria-hidden="true">&#10003;</span>
+          <span id="integrityMessage">Success: Lock safely released, 0 race conditions!</span>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Kelompok 12 &bull; KPT Pertemuan 4 (<code>queue_demo.py</code>) &bull; Stack: Flask + <code>queue.Queue</code> + <code>threading.Lock</code> + SQLite
+    </div>
+  </footer>
+
+  <!-- Modal Identitas / Booking Cepat -->
+  <div class="modal-backdrop hidden" id="studentModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="studentModalTitle">Identitas Mahasiswa Aktif</h3>
+        <button type="button" class="modal-close" id="btnCloseStudentModal">&times;</button>
+      </div>
+      <form id="studentForm" class="modal-form">
+        <label>
+          <span>Nama Mahasiswa</span>
+          <input type="text" id="inputActiveName" maxlength="80" required placeholder="Muhammad Rizky" />
+        </label>
+        <label>
+          <span>NIM</span>
+          <input type="text" id="inputActiveNim" maxlength="30" placeholder="12210456" />
+        </label>
+        <label id="modalRoomField" class="hidden">
+          <span>Pilih Ruang / Kelas</span>
+          <select id="modalRoomSelect"></select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-sm" id="btnRandomStudent">Acak Nama</button>
+          <button type="submit" class="btn-navy-sm" id="btnStudentSubmit">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tambah Ruang -->
+  <div class="modal-backdrop hidden" id="addRoomModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Tambah Ruang / Kelas Baru</h3>
+        <button type="button" class="modal-close" id="btnCloseAddRoom">&times;</button>
+      </div>
+      <form id="addRoomForm" class="modal-form">
+        <div class="modal-row">
+          <label>
+            <span>Kode Singkat</span>
+            <input type="text" id="newRoomCode" maxlength="24" required placeholder="Lab Jaringan 02" />
+          </label>
+          <label>
+            <span>Kuota Kursi</span>
+            <input type="number" id="newRoomQuota" min="1" max="12" value="5" required />
+          </label>
+        </div>
+        <label>
+          <span>Nama Ruang / Kelas</span>
+          <input type="text" id="newRoomName" maxlength="80" required placeholder="Lab Jaringan 02 — Keamanan Siber" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost-sm" id="btnCancelAddRoom">Batal</button>
+          <button type="submit" class="btn-navy-sm">Simpan Ruang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
